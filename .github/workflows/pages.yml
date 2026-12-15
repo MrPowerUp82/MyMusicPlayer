@@ -34,6 +34,16 @@ jobs:
               from urllib.parse import unquote
               assert (Path('dist')/unquote(track['url'])).is_file()
           PY
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  offline-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
       - name: Test offline app on the project subpath
         run: |
           TEST_ROOT="$(mktemp -d)"
@@ -48,11 +58,6 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$TEST_ROOT"' EXIT
           ORBITA_FIXTURE="$TEST_ROOT/musics/test/Example - Test track.mp3" node tests/pwa.cjs
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
   deploy:
     needs: build
     runs-on: ubuntu-latest
