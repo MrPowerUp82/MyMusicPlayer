@@ -1,29 +1,22 @@
-# MyMusicPlayer — Órbita Musical
+# Órbita — MyMusicPlayer
 
-Visualizador musical local, com as seis formas do Órbita e até 500 mil partículas. Os graves, médios, agudos e transientes do áudio controlam a animação em tempo real.
+Player musical PWA para GitHub Pages. Interface inspirada em players modernos, com biblioteca, busca, favoritas, aleatório, repetição e visualizador reativo original de até 500 mil partículas.
 
-## Usar no Windows
+**Site:** https://mrpowerup82.github.io/MyMusicPlayer/
 
-1. Baixe o repositório em **Code → Download ZIP** e extraia.
-2. Coloque seus MP3 em `musics/`. Subpastas e extensões `.MP3` também funcionam.
-3. Com Python 3 instalado, abra `Iniciar.bat` (duplo clique). Não é preciso instalar bibliotecas nem digitar comandos.
-4. O navegador será aberto. Clique em **Reproduzir biblioteca** para iniciar (a política de áudio dos navegadores exige um clique).
-5. Mantenha a janela do servidor aberta. Feche-a quando terminar.
+## Publicar
 
-Se não tiver Python, instale pelo [site oficial](https://www.python.org/downloads/windows/), marcando a opção de adicionar ao PATH. No Linux/macOS, execute `python3 server.py`. Também é possível abrir `index.html` diretamente e escolher arquivos manualmente, sem servidor.
+Em Settings → Pages, escolha **GitHub Actions** como Source se ainda não estiver configurado. A workflow publica automaticamente a branch main. Não é necessário Python, servidor ou instalação de dependências para usar o aplicativo.
 
-## Recursos
+## Músicas
 
-- Biblioteca detectada automaticamente ao abrir; botão para atualizar após adicionar músicas.
-- Ordem alfabética por caminho, reprodução contínua e seleção de faixa.
-- Controle de volume, pausa, busca no áudio, anterior/próxima, intensidade e qualidade visual.
-- Teclas: Espaço (tocar/pausar), F (tela cheia), H (mostrar/ocultar controles).
-- WebGL 2 recomendado. Sem aceleração gráfica, o áudio e os controles continuam funcionando.
-- Servidor HTTP apenas no computador local (`127.0.0.1`), com suporte a pedidos de intervalos de bytes para avançar/retroceder na faixa.
-- Sem CDN, API externa ou upload de músicas. `musics/` fica ignorada pelo Git para evitar publicação acidental de músicas pessoais em um repositório público.
+- **Privadas:** use Adicionar MP3 ou Importar pasta. As cópias são armazenadas em IndexedDB no navegador e não são enviadas ao GitHub. Permita armazenamento persistente quando o navegador oferecer. O conteúdo pode ser removido ao limpar dados do site.
+- **Catálogo público:** coloque apenas MP3 cuja publicação você está autorizado a fazer em `musics/` (inclusive subpastas). O deploy gera `tracks.json`. O Git ignora MP3 por padrão para evitar publicação acidental; adicione intencionalmente apenas as faixas autorizadas.
+- **Offline:** importe faixas locais ou clique em Salvar faixas offline para copiar as faixas do catálogo. O service worker armazena a interface; abra o site ao menos uma vez conectado. Instale pelo botão do navegador ou pelo menu Instalar aplicativo. No iOS, use Compartilhar → Adicionar à Tela de Início.
 
-## Testes
+O visualizador usa Web Audio e WebGL 2. Se a GPU não for compatível, a reprodução continua disponível. Espaço: tocar/pausar; F: tela cheia; H: modo imersivo.
 
-`python -m unittest discover -s tests -v`
+## Desenvolvimento
 
-Os testes verificam a listagem recursiva, nomes Unicode, intervalos de bytes e bloqueio de acesso fora da pasta. O player deve ser aberto em Chrome, Edge ou outro navegador com Web Audio e WebGL 2.
+`python build.py` apenas para gerar a pasta `dist/` em desenvolvimento/CI. A hospedagem é estática. Para testar localmente, sirva `dist/` em localhost ou HTTPS.
+

@@ -1,0 +1,7 @@
+'use strict';
+const CACHE='orbita-BUILD_SHA';
+const ROOT=self.registration.scope;
+const SHELL=['./','./index.html','./ui.css','./ui.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./tracks.json'].map(x=>new URL(x,ROOT).href);
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(SHELL.map(x=>new Request(x,{cache:'reload'})));await self.skipWaiting();})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('orbita-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(ROOT))return;if(r.mode==='navigate'){e.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(new URL('index.html',ROOT).href))||fetch(r);})());return;}if(u.href===new URL('tracks.json',ROOT).href){e.respondWith((async()=>{const c=await caches.open(CACHE);try{const response=await fetch(r);if(response.ok)await c.put(u.href,response.clone());return response;}catch{return (await c.match(u.href))||new Response('[]',{headers:{'Content-Type':'application/json'}});}})());return;}if(SHELL.includes(u.href))e.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(u.href))||fetch(r);})());});

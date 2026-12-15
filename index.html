@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Órbita — MyMusicPlayer</title><meta name="theme-color" content="#10131f"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="ui.css"></head><body>
+<div class="app">
+<aside class="sidebar" aria-label="Biblioteca">
+ <div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="5" fill="currentColor"/><ellipse cx="20" cy="20" rx="18" ry="8" transform="rotate(-35 20 20)" stroke="currentColor" stroke-width="2"/><ellipse cx="20" cy="20" rx="18" ry="8" transform="rotate(35 20 20)" stroke="currentColor" stroke-width="2"/></svg><div><strong>órbita.</strong><small>MyMusicPlayer</small></div></div>
+ <nav aria-label="Coleções"><button id="all" class="nav active" data-icon="library" aria-pressed="true">Sua biblioteca</button><button id="favorites" class="nav" data-icon="heart" aria-pressed="false">Favoritas</button><button id="demo" class="nav" data-icon="spark">Demo Órbita</button></nav>
+ <div class="side-heading"><h2>Sua coleção</h2><button id="rescan" class="icon-btn" data-icon="refresh" title="Atualizar pasta" aria-label="Atualizar pasta"></button></div>
+ <div class="side-meta"><p id="libraryStatus" role="status">Carregando sua biblioteca…</p><button id="choose" class="secondary" data-icon="plus">Adicionar MP3</button><button id="folderImport" class="secondary" data-icon="folder">Importar pasta</button><button id="saveOffline" class="secondary" data-icon="download" hidden>Salvar faixas offline</button><button id="install" class="secondary" data-icon="install" hidden>Instalar aplicativo</button></div>
+ <div class="side-bottom" id="connection" role="status"><span class="dot"></span> Conectando…</div>
+</aside>
+<main class="workspace" id="menu">
+ <header class="topbar"><label class="search" data-icon="search"><input id="search" type="search" placeholder="Buscar na biblioteca" aria-label="Buscar na biblioteca"></label><button id="full" class="secondary" data-icon="expand" title="Tela cheia">Tela cheia</button></header>
+ <section class="stage" id="stage" aria-label="Visualizador Órbita"><canvas id="canvas" aria-label="Visualização musical de partículas"></canvas><div class="stage-shade"></div><div class="stage-copy"><p class="playing-label"><span class="dot"></span> <span id="visualStatus">Visualizador musical</span></p><h1>Órbita</h1><p>O som transforma a matéria.</p><button id="library" class="primary" disabled data-icon="play">Procurando músicas…</button></div><button id="immersive" class="icon-btn expand" data-icon="expand" aria-label="Modo imersivo" title="Modo imersivo"></button><div class="meters" aria-hidden="true"><span id="bassBar"></span><span id="midBar"></span><span id="highBar"></span><span id="beatBar"></span></div></section>
+ <section class="collection" aria-labelledby="listTitle"><div class="list-heading"><div><h2 id="listTitle">Sua biblioteca</h2><p id="listCount">Carregando…</p></div><button id="refresh" class="secondary" data-icon="refresh">Atualizar</button></div><div class="list-columns"><span>#</span><span>Título / Artista</span><span>Pasta</span><span></span></div><div id="trackList" role="list" aria-label="Faixas"></div></section>
+</main>
+<footer id="controls" aria-label="Controles da música">
+ <div class="now"><div class="cover" data-icon="music" aria-hidden="true"></div><div class="track"><strong id="name">Nenhuma faixa</strong><span id="count">Escolha uma música</span></div><button id="like" class="icon-btn" data-icon="heart" aria-label="Favoritar faixa" aria-pressed="false" disabled></button></div>
+ <div class="transport"><div class="transport-buttons"><button id="shuffle" class="icon-btn" data-icon="shuffle" aria-label="Modo aleatório" aria-pressed="false" title="Modo aleatório"></button><button id="prev" class="icon-btn" data-icon="prev" aria-label="Faixa anterior" title="Faixa anterior"></button><button id="play" class="play-btn" data-icon="play" aria-label="Reproduzir" title="Reproduzir ou pausar"></button><button id="next" class="icon-btn" data-icon="next" aria-label="Próxima faixa" title="Próxima faixa"></button><button id="repeat" class="icon-btn" data-icon="repeat" aria-label="Repetição" aria-pressed="false" title="Repetir biblioteca"></button></div><div class="progress"><span id="elapsed" class="time">0:00</span><input type="range" id="seek" aria-label="Posição da música" min="0" max="1000" value="0"><span id="total" class="time">0:00</span></div></div>
+ <div class="extras"><label class="volume" data-icon="volume"><input type="range" id="volume" aria-label="Volume" min="0" max="1" step="0.01" value="1"></label><details id="settings"><summary class="icon-btn" data-icon="settings" aria-label="Configurações visuais" title="Configurações visuais"></summary><div class="settings-panel"><h2>Visualização</h2><label>Intensidade <input type="range" id="strength" min="0" max="1.8" step="0.05" value="1"></label><label>Partículas <select id="quality"><option value="500000" selected>500 mil</option><option value="250000">250 mil</option><option value="100000">100 mil</option></select></label><p>Espaço: tocar/pausar · F: tela cheia · H: modo imersivo</p></div></details></div>
+ <select id="playlist" hidden aria-label="Selecionar faixa"></select><button id="open" hidden>Arquivos</button>
+</footer></div><input type="file" id="files" accept=".mp3,audio/mpeg" multiple hidden><input type="file" id="folderFiles" webkitdirectory multiple hidden><div id="notice" role="status"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('canvas'),menu=$('menu'),controls=$('controls'),audio=new Audio();
+audio.preload='auto';
+let gl=null,loc,bands,motion;let graphicsError='';
+const notify=(msg)=>{$('notice').textContent=msg;};
+function initGraphics(){
+gl=canvas.getContext('webgl2',{alpha:false,antialias:false});
+if(!gl)throw Error('WebGL 2 indisponível');
+const program=gl.createProgram();
+function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;\nprecision highp int;\n'+source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s);}
+shader(gl.VERTEX_SHADER,`uniform vec3 U;
+uniform vec4 A; // bass, mid, treble, beat envelope
+uniform vec2 M; // scene progress, intensity
+out vec4 C;
+vec3 hash(uint n){
+ uvec3 x=n*uvec3(1597334677u,3812015801u,2798796415u);
+ x=(x^(x>>16u))*2246822519u;
+ return vec3(x^(x>>13u))/4294967296.;
+}
+mat2 R(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+vec2 P(float a){return vec2(cos(a),sin(a));}
+void main(){
+ float t=U.x,h=U.z/900.,scene=M.x, strength=M.y;
+ float bass=A.x*strength,mid=A.y*strength,high=A.z*strength,beat=A.w*strength;
+ uint id=uint(gl_VertexID)+17u;
+ vec3 a=hash(id),b=hash(id+800001u);
+ float u=a.x*6.283185,v=a.y*6.283185,w=a.z*2.-1.,k=t*.52;
+ float q=u+.17*k,r=.44+.17*sin(5.*q+k)+.08*cos(3.*v-k)+.075*bass*sin(4.*u+v);
+ vec3 p=vec3(P(q)*(1.1+r*cos(v)),r*sin(v)+.55*sin(q*3.+k));
+ p.xz=R(.65*sin(k)+.42)*p.xz;
+ p.yz=R(.7)*p.yz;
+ vec3 first=p;
+ float j=floor(a.y*4.),d=fract(a.y*4.)-.5;
+ float l=2.15*pow(a.x,.72);
+ vec3 g=vec3(P(1.5708*j+4.*log(l+.22)-k+d*.78)*(l+.19*w),.14*sin(4.*l+k)+w*.12+d*.14);
+ g.yz=R(1.04+.23*sin(k))*g.yz;
+ p=mix(p,g,smoothstep(8.,12.,scene));
+ float f=1.23+.18*sin(9.*u+4.*v+k)+.09*sin(14.*v-2.*k);
+ vec3 s=f*vec3(P(u)*sin(v),cos(v));
+ s.xz=R(.6*k)*s.xz;
+ if(b.x<.25)s=vec3(P(u)*(1.62+.54*a.y+.06*sin(12.*v+k)),.035*w);
+ s.yz=R(1.12+.24*cos(k))*s.yz;
+ p=mix(p,s,smoothstep(18.,22.,scene));
+ float m=2.*q, n=3.*q+k*.52;
+ vec3 z=vec3(P(m)*(1.1+.44*cos(n)),.65*sin(n));
+ z+=vec3(P(v)*(.16+.08*cos(8.*u-k)),w*.08);
+ z.yz=R(k*.37)*z.yz;
+ p=mix(p,z,smoothstep(28.,32.,scene));
+ float x=w*2.5;
+ vec3 y=vec3(x,.52*sin(x*2.+k)+.33*sin(3.*x+v+k)+.24*sin(5.*x+2.*v-k),.77*cos(x*2.+v+k));
+ y.yz=R(k*.52)*y.yz;
+ p=mix(p,y,smoothstep(38.,42.,scene));
+ float e=1.+.58*cos(5.*q+k*.39)+.18*sin(10.*q-v)+.18*cos(v);
+ vec3 flower=vec3(e*P(q),.55*sin(v+5.*q)+.18*cos(10.*q));
+ flower.xz=R(.52*sin(k))*flower.xz;
+ p=mix(p,flower,smoothstep(48.,52.,scene));
+ p=mix(p,first,smoothstep(56.,60.,scene));
+ p.xy=R(.28+.14*t+.28*sin(k))*p.xy;
+ p.yz=R(.10*mid*sin(k+3.*u))*p.yz;
+ float burst=beat;
+ p+=(b-.5)*(.018+.19*pow(b.x,6.)+burst*.60+high*.17);
+ p+=.075*mid*vec3(sin(6.*u+3.*k),cos(4.*v-2.*k),sin(5.*v+2.*k));
+ p*=1.+.18*bass+.18*beat+.035*sin(2.*k);
+ float dep=max(1.2,6.0-p.z);
+ vec2 pos=p.xy*(2.55+.35*sin(.67*t))/dep;
+ float hue=.5+.5*sin(3.*u+v*.7+t*.4+1.6*p.z+mid*.7+beat*.35);
+ vec3 col=mix(vec3(.15,.46,1.),vec3(1.,.16,.09),hue);
+ col=mix(col,mix(vec3(.06,1.,.82),vec3(1.,.39,.06),hue),.5-.5*cos(t*.31));
+ col=mix(col,vec3(.55,.80,1.),clamp(high*.16+beat*.10,0.,.4));
+ float size=2.3*5.6/dep*(1.+.18*high+.12*beat),alpha=.095*(.5+b.y)*(.87+.23*beat+.16*bass+.12*high);
+ if(b.z<.105){size*=9.;alpha*=.105;}
+ if(b.z>.994){size*=2.;alpha*=5.;col+=.42;}
+ if(id<25017u){
+ pos=(a.xy-.5)*4.8;
+ pos=R(t*.009)*pos*(1.+.25*w+.04*sin(k));
+ size=1.+3.*pow(b.y,9.);
+ alpha=(.09+.55*pow(b.y,7.))*(.7+.3*sin(v+2.*t))*(1.+high*.5);
+ col=vec3(.65,.73,1.);
+ }
+ gl_Position=vec4(pos*vec2(U.y,1.),0.,1.);
+ gl_PointSize=max(1.,size*h);
+ C=vec4(col,alpha);
+}
+`);shader(gl.FRAGMENT_SHADER,`in vec4 C;
+out vec4 F;
+void main(){
+ vec2 d=gl_PointCoord*2.-1.;
+ float i=max(0.,1.-dot(d,d));
+ F=vec4(C.rgb,C.a*i*i);
+}
+`);
+gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+loc=gl.getUniformLocation(program,'U');bands=gl.getUniformLocation(program,'A');motion=gl.getUniformLocation(program,'M');
+gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+}
+try{initGraphics();}catch(e){gl=null;graphicsError='WebGL 2 indisponível. O áudio funciona; ative a aceleração gráfica para ver as partículas.';notify(graphicsError);console.warn(e);}
+let ctx,analyser,master,fft,previous,tracks=[],libraryTracks=[],libraryRequest=0,index=0,objectUrl=null,mode=null,session=0,raf=0,hideTimer=0,frameTime=0,visualTime=4,sceneTime=0;
+let bass=0,mid=0,high=0,pulse=0,peak=[.035,.025,.012],avgFlux=.012,avgLow=.01,prevLow=0,lastBeat=-1,analysisTime=0;
+let demoBuffer=null,demoSource=null,demoStart=0,demoOffset=0,demoPlaying=false,dragging=false;
+const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
+function resize(){const cw=canvas.clientWidth||1,ch=canvas.clientHeight||1,r=Math.min(devicePixelRatio||1,1800/cw,1050/ch);const w=Math.max(1,Math.round(cw*r)),h=Math.max(1,Math.round(ch*r));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
+function draw(){if(!gl)return;resize();gl.clearColor(.008,.004,.026,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform3f(loc,visualTime,canvas.height/canvas.width,canvas.height);gl.uniform4f(bands,bass,mid,high,pulse);gl.uniform2f(motion,sceneTime,+$('strength').value);gl.drawArrays(gl.POINTS,0,+$('quality').value);}
+function resetAnalysis(){bass=mid=high=pulse=0;peak=[.035,.025,.012];avgFlux=.012;avgLow=.01;prevLow=0;lastBeat=-1;analysisTime=0;if(previous)previous.fill(0);}
+async function setupAudio(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();analyser=ctx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.20;fft=new Float32Array(analyser.frequencyBinCount);previous=new Float32Array(fft.length);ctx.createMediaElementSource(audio).connect(analyser);master=ctx.createGain();master.gain.value=+$('volume').value;analyser.connect(master);master.connect(ctx.destination);}await ctx.resume();}
+function analyze(dt){
+ analyser.getFloatFrequencyData(fft);const hz=ctx.sampleRate/analyser.fftSize;const sums=[0,0,0],counts=[0,0,0],maxima=[0,0,0];let flux=0,fluxCount=0;
+ for(let i=1;i<fft.length;i++){const f=i*hz;if(f>12000)break;const a=Number.isFinite(fft[i])?Math.pow(10,fft[i]/20):0;const b=f<180?0:f<2500?1:2;sums[b]+=a*a;counts[b]++;maxima[b]=Math.max(maxima[b],a);if(f<5000){flux+=Math.max(0,a-previous[i]);fluxCount++;}previous[i]=a;}
+ const raw=sums.map((s,i)=>.65*Math.sqrt(s/Math.max(1,counts[i]))+.35*maxima[i]);flux/=Math.max(1,fluxCount);analysisTime+=dt;
+ const meanAlpha=1-Math.exp(-dt/1.2),oldFlux=avgFlux,oldLow=avgLow;
+ avgFlux+=(flux-avgFlux)*meanAlpha;avgLow+=(raw[0]-avgLow)*meanAlpha;
+ const onset=(flux>Math.max(.0015,oldFlux*2.0)&&raw[0]+raw[1]>.014)||(raw[0]>Math.max(.016,oldLow*1.32)&&raw[0]>prevLow*1.13);
+ const hit=analysisTime>.18&&analysisTime-lastBeat>.19&&onset;
+ if(hit){lastBeat=analysisTime;pulse=1;}else pulse*=Math.exp(-dt*7.5);
+ prevLow=raw[0];
+ const floors=[.018,.010,.004];const levels=raw.map((v,i)=>{peak[i]=Math.max(floors[i]*2,v,peak[i]*Math.exp(-dt/7));return v<.0008?0:clamp(v/Math.max(peak[i],floors[i]*2));});
+ const smooth=(v,target)=>v+(target-v)*(1-Math.exp(-dt*(target>v?16:6)));
+ bass=smooth(bass,levels[0]);mid=smooth(mid,levels[1]);high=smooth(high,levels[2]);
+ // Advance the sculpture faster in loud sections and on detected transients, not at a fixed BPM.
+ visualTime+=dt*(.32+.9*bass+.60*mid+.35*high+.5*pulse);
+ sceneTime=(sceneTime+dt*(.32+.75*mid+.55*bass+.20*high+.45*pulse))%60;
+}
+function isPlaying(){return mode==='demo'?demoPlaying:mode==='file'&&!audio.paused&&!audio.ended;}
+function duration(){return mode==='demo'?(demoBuffer?.duration||60):(Number.isFinite(audio.duration)?audio.duration:0);}
+function position(){return mode==='demo'?(demoPlaying?Math.min(duration(),demoOffset+ctx.currentTime-demoStart):demoOffset):(audio.currentTime||0);}
+function fmt(t){t=Math.max(0,Math.floor(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
+function updateControls(){const playing=isPlaying();$('play').setAttribute('aria-label',playing?'Pausar':'Reproduzir');$('elapsed').textContent=fmt(position());$('total').textContent=fmt(duration());if(!dragging)$('seek').value=duration()?position()/duration()*1000:0;[$('bassBar'),$('midBar'),$('highBar'),$('beatBar')].forEach((el,i)=>el.style.height=(3+19*[bass,mid,high,pulse][i])+'px');$('prev').disabled=mode!=='file'||index===0;$('next').disabled=mode!=='file'||index>=tracks.length-1;}
+function frame(ts){raf=0;const dt=frameTime?clamp((ts-frameTime)/1000,0,.08):1/60;frameTime=ts;if(isPlaying()){analyze(dt);draw();updateControls();raf=requestAnimationFrame(frame);}else{updateControls();}}
+function beginFrame(){if(!raf){frameTime=0;raf=requestAnimationFrame(frame);}}
+function reveal(){}
+function showPlayer(){controls.hidden=false;notify(graphicsError);reveal();updateControls();}
+function stopDemo(){if(demoSource){demoSource.onended=null;try{demoSource.stop();}catch{}demoSource.disconnect();demoSource=null;}demoPlaying=false;}
+function stopAudio(){audio.pause();stopDemo();}
+function clearURL(){audio.removeAttribute('src');audio.load();if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}}
+function markTrack(){resetAnalysis();visualTime=4;sceneTime=0;draw();}
+async function loadTrack(i){if(i<0||i>=tracks.length)return;const token=++session;stopAudio();mode='file';$('playlist').disabled=false;index=i;clearURL();markTrack();const file=tracks[i];$('name').textContent=file.name.replace(/\.[^.]+$/,'');$('count').textContent=`Faixa ${i+1} de ${tracks.length}`;if(file.url&&!file.blob){audio.src=file.url;}else{objectUrl=URL.createObjectURL(file.blob||file);audio.src=objectUrl;}$('playlist').value=String(i);showPlayer();try{await setupAudio();if(token!==session)return;await audio.play();if(token!==session)return;beginFrame();reveal();}catch(e){if(token===session){notify('Não foi possível reproduzir esta faixa. Tente outro arquivo ou pressione Reproduzir.');updateControls();}}}
+function music(){
+ const rate=32000,B=ctx.createBuffer(2,rate*60,rate),L=B.getChannelData(0),R=B.getChannelData(1)
+ for(let [step,n,len,amp,pan,mod] of [...(()=>{let E=[]
+for(let i=0;i<234;i++){
+let j=i%8,c=[[38,45,53,60,64],[34,41,53,57,60],[41,48,55,57,64],[36,43,52,55,62]][i>=224?0:i>>3&3]
+function N(...args){E.push([i,...args])}
+if(!j){N(c[0],8,.46,.5,.38)
+;[.68,.24,.76,.4].forEach((p,k)=>N(c[k+1],8,.117,p,.23))}
+if(i<226&&([0,3,6].includes(j)||i>=40&&i<192&&(!(i%2)||i>=80&&i<152)))N(c[[2,3,4,3,1,4,2,3][j]]+12,4,.143,j%3?.22:.78,1.1)
+if(i>=40&&i<220&&!(i%2))N(33,1,.37,.5,.18)
+if(i>=80&&i<218&&(!j||j==6))N([77,76,72,69,74,72,69,67][i>>3&7]-(j?2:0),6,.17,.55,.52)
+}return E})()]){
+ let N=len*8000,f=6.283185307*440*2**((n-69)/12)/rate
+ for(let i=0;i<N;i++){
+ let a=1-i/N,x=i*f,z=Math.sin(x+mod*a*Math.sin(2*x))*a*a*amp*Math.min(1,i/160)
+ let j=step*8000+i
+ L[j]+=z*(1-pan);R[j]+=z*pan
+ }}
+ for(let i=12000;i<L.length;i++){
+ L[i]+=R[i-12000]*.39;R[i]+=L[i-12000]*.39
+ let a=Math.min(1,(L.length-i)/90000)
+ L[i]*=a;R[i]*=a
+ }
+ return B
+}
+
+function playDemoAt(offset){stopDemo();demoOffset=clamp(offset,0,duration());if(demoOffset>=duration())demoOffset=0;const node=ctx.createBufferSource();node.buffer=demoBuffer;node.connect(analyser);demoSource=node;demoStart=ctx.currentTime;demoPlaying=true;node.onended=()=>{if(demoSource===node){demoSource=null;node.disconnect();demoPlaying=false;demoOffset=duration();updateControls();reveal();}};node.start(0,demoOffset);beginFrame();}
+async function startDemo(){const token=++session;stopAudio();clearURL();mode='demo';$('playlist').disabled=true;$('name').textContent='Órbita — composição original';$('count').textContent='Demo • 60 segundos';notify('Preparando a composição original…');try{await setupAudio();if(token!==session)return;demoBuffer??=music();markTrack();showPlayer();playDemoAt(0);reveal();}catch(e){notify('Não foi possível iniciar a demonstração.');}}
+async function toggle(){if(!mode)return;try{await setupAudio();if(mode==='demo'){if(demoPlaying){demoOffset=position();stopDemo();}else playDemoAt(demoOffset);}else if(audio.paused||audio.ended){if(audio.ended)audio.currentTime=0;await audio.play();beginFrame();}else audio.pause();updateControls();reveal();}catch{notify('Não foi possível reproduzir a música.');}}
+async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('O navegador não permitiu a tela cheia.');}}
+function selectFiles(){$('files').click();}
+function setTracks(list){tracks=list;$('playlist').replaceChildren();tracks.forEach((track,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=track.path||track.name;$('playlist').append(option);});$('playlist').disabled=!tracks.length;}
+async function scanLibrary(){try{const r=await fetch('./tracks.json',{cache:'no-store'});if(!r.ok)throw Error('catalog');const data=await r.json();if(!Array.isArray(data))throw Error('catalog');return data.filter(t=>typeof t.name==='string'&&typeof t.path==='string'&&typeof t.url==='string'&&t.url.startsWith('musics/')&&new URL(t.url,location.href).origin===location.origin);}catch{return null;}}
+$('rescan').onclick=scanLibrary;
+$('library').onclick=()=>{if(libraryTracks.length){setTracks(libraryTracks);loadTrack(0);}};
+$('refresh').onclick=async()=>{const list=await scanLibrary();if(!list){notify('Não foi possível atualizar a pasta musics/.');return;}if(!list.length){notify('Nenhum MP3 encontrado em musics/.');return;}const current=mode==='file'?tracks[index]:null;const existing=current?.url?list.findIndex(t=>t.url===current.url):-1;setTracks(list);if(existing>=0){index=existing;$('playlist').value=String(index);$('count').textContent=`Faixa ${index+1} de ${tracks.length}`;updateControls();notify(`${list.length} MP3 na biblioteca.`);}else{await loadTrack(0);}};
+$('playlist').onchange=()=>loadTrack(+$('playlist').value);
+$('volume').oninput=()=>{if(master)master.gain.value=+$('volume').value;reveal();};
+$('choose').onclick=$('open').onclick=selectFiles;$('demo').onclick=startDemo;
+$('files').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';if(selected.length){setTracks(selected);loadTrack(0);}};
+$('play').onclick=toggle;$('prev').onclick=()=>loadTrack(index-1);$('next').onclick=()=>loadTrack(index+1);$('full').onclick=fullscreen;
+$('seek').oninput=()=>{dragging=true;$('elapsed').textContent=fmt(duration()*$('seek').value/1000);};
+$('seek').onchange=()=>{const pos=duration()*$('seek').value/1000;dragging=false;if(mode==='demo'){if(demoPlaying)playDemoAt(pos);else demoOffset=pos;}else if(duration())audio.currentTime=pos;resetAnalysis();updateControls();reveal();};
+$('quality').onchange=$('strength').oninput=()=>{if(!isPlaying())draw();reveal();};
+audio.onended=()=>{if(mode==='file'){if(index+1<tracks.length)loadTrack(index+1);else{updateControls();reveal();}}};
+audio.onerror=()=>{if(mode==='file'&&audio.getAttribute('src'))notify('Arquivo de áudio inválido ou formato não suportado.');};
+audio.onloadedmetadata=updateControls;audio.onplay=()=>{beginFrame();updateControls();};audio.onpause=()=>{updateControls();reveal();};
+window.addEventListener('resize',()=>{if(!isPlaying())draw();});
+window.addEventListener('pointermove',reveal);window.addEventListener('pointerdown',reveal);
+window.addEventListener('keydown',e=>{if(/^(INPUT|SELECT|BUTTON|SUMMARY)$/.test(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();$('play').click();}else if(e.key.toLowerCase()==='f')fullscreen();});
+window.addEventListener('beforeunload',()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);});
+draw();
+</script><script src="ui.js"></script></body></html>
