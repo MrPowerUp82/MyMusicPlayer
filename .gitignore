@@ -2,8 +2,8 @@ __pycache__/
 *.pyc
 dist/
 node_modules/
-# Only explicitly committed, authorized MP3s belong in the public catalog.
+# Only explicitly committed, authorized Opus files belong in the public catalog.
 musics/**
 !musics/**/
-!musics/**/*.[mM][pP]3
+!musics/**/*.[oO][pP][uU][sS]
 !musics/.gitkeep

@@ -13,7 +13,7 @@ for name in ('index.html','ui.css','ui.js','sw.js','manifest.webmanifest','icon.
 music=ROOT/'musics'
 tracks=[]
 for p in sorted(music.rglob('*'),key=lambda p:p.as_posix().casefold()):
-    if not p.is_file() or p.suffix.lower()!='.mp3' or p.is_symlink(): continue
+    if not p.is_file() or p.suffix.lower() not in ('.mp3', '.opus') or p.is_symlink(): continue
     rel=p.relative_to(ROOT).as_posix()
     target=OUT/rel
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -40,4 +40,4 @@ def icon(n):
     data=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',n,n,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(pixels,9))+chunk(b'IEND',b'')
     (OUT/f'icon-{n}.png').write_bytes(data)
 for n in (192,512): icon(n)
-print(f'Built {len(tracks)} MP3 tracks in {OUT}')
+print(f'Built {len(tracks)} audio tracks in {OUT}')
