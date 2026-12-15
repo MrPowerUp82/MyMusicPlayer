@@ -39,9 +39,10 @@ jobs:
           TEST_ROOT="$(mktemp -d)"
           cp index.html ui.css ui.js sw.js manifest.webmanifest icon.svg build.py "$TEST_ROOT/"
           mkdir -p "$TEST_ROOT/musics/test" "$TEST_ROOT/web"
-          ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=5 -q:a 5 "$TEST_ROOT/musics/test/Example - Test track.mp3"
+          printf '%s' 'H4sIAAAAAAACA/N0MWZhAAGlkOBgVyDNx8DA7JNYlmZmqGeuZ2hgzIAA/z9HHIBzPPPS8oEUPxAXMTAoHGHg5OETEBIRl5aVV1JR09DVNzQ2tbCyc3B2dff0DggKCYuIjk1MTsvIyskrLi2vrKlraGnv7O7tnzRlxqy58xcuXrpqzboNm7du373vwKEjx06ePX/xyrUbt+4/fPz0+as3Hz59/f7z91+QvUC3JQPdZmiJ5DAGFRYHCEPhyLk1y2eiuFnjCJBi9gDrdfR1NQZ6yiAUP8CiDmSONcycUCIBDnPKqGTORiqZc2TUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnOFhDhYwXM0BAPgyQZXwIAAA' | base64 -d | gzip -d > "$TEST_ROOT/musics/test/Example - Test track.mp3"
           (cd "$TEST_ROOT" && python3 build.py)
           npm install --no-save playwright
+          npx playwright install --with-deps chromium
           ln -s "$TEST_ROOT/dist" "$TEST_ROOT/web/MyMusicPlayer"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$TEST_ROOT/web" &
           SERVER_PID=$!
