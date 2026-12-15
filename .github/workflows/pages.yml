@@ -13,6 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - name: Build music catalog and offline assets
@@ -35,16 +36,17 @@ jobs:
           PY
       - name: Test offline app on the project subpath
         run: |
-          mkdir -p musics/test
-          ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=5 -q:a 5 "musics/test/Example - Test track.mp3"
-          python3 build.py
+          TEST_ROOT="$(mktemp -d)"
+          cp index.html ui.css ui.js sw.js manifest.webmanifest icon.svg build.py "$TEST_ROOT/"
+          mkdir -p "$TEST_ROOT/musics/test" "$TEST_ROOT/web"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=5 -q:a 5 "$TEST_ROOT/musics/test/Example - Test track.mp3"
+          (cd "$TEST_ROOT" && python3 build.py)
           npm install --no-save playwright
-          mkdir -p /tmp/orbita-web
-          ln -s "$PWD/dist" /tmp/orbita-web/MyMusicPlayer
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/orbita-web &
-          node tests/pwa.cjs
-          rm -rf musics/test
-          python3 build.py
+          ln -s "$TEST_ROOT/dist" "$TEST_ROOT/web/MyMusicPlayer"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$TEST_ROOT/web" &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$TEST_ROOT"' EXIT
+          ORBITA_FIXTURE="$TEST_ROOT/musics/test/Example - Test track.mp3" node tests/pwa.cjs
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
