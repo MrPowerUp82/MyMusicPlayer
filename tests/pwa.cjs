@@ -24,7 +24,7 @@ const assert=require('node:assert/strict');
     await page.waitForFunction(()=>document.getElementById('play').dataset.state==='true');
     await page.waitForFunction(()=>document.getElementById('elapsed').textContent!=='0:00');
     await page.locator('#play').click();
-    await page.locator('#files').setInputFiles('musics/test/Example - Test track.mp3');
+    await page.locator('#files').setInputFiles(process.env.ORBITA_FIXTURE);
     await page.waitForFunction(()=>document.getElementById('libraryStatus').textContent.includes('2 disponíveis offline'));
     await page.reload();
     await page.waitForFunction(()=>document.getElementById('libraryStatus').textContent.includes('2 disponíveis offline'));
