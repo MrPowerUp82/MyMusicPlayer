@@ -34,8 +34,6 @@ jobs:
               from urllib.parse import unquote
               assert (Path('dist')/unquote(track['url'])).is_file()
           PY
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -49,9 +47,9 @@ jobs:
           TEST_ROOT="$(mktemp -d)"
           cp index.html ui.css ui.js sw.js manifest.webmanifest icon.svg build.py "$TEST_ROOT/"
           mkdir -p "$TEST_ROOT/musics/test" "$TEST_ROOT/web"
-          printf '%s' 'H4sIAAAAAAACA/N0MWZhAAGlkOBgVyDNx8DA7JNYlmZmqGeuZ2hgzIAA/z9HHIBzPPPS8oEUPxAXMTAoHGHg5OETEBIRl5aVV1JR09DVNzQ2tbCyc3B2dff0DggKCYuIjk1MTsvIyskrLi2vrKlraGnv7O7tnzRlxqy58xcuXrpqzboNm7du373vwKEjx06ePX/xyrUbt+4/fPz0+as3Hz59/f7z91+QvUC3JQPdZmiJ5DAGFRYHCEPhyLk1y2eiuFnjCJBi9gDrdfR1NQZ6yiAUP8CiDmSONcycUCIBDnPKqGTORiqZc2TUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnFFzRs0ZNWfUnOFhDhYwXM0BAPgyQZXwIAAA' | base64 -d | gzip -d > "$TEST_ROOT/musics/test/Example - Test track.mp3"
+          printf '%s' 'H4sIAAAAAAACA+3WXUSDURzH8ZOVRJpIRDIzlShbU1Mko6npTdYSMa2YRC+SJSLpIomJRGIkXUwiEUmktC6SkqgmEUkXSdSIJOtZqe1ilR5J6vu/Oc+L/3PO5znn4mcu0UeLYKlrLRaTNCYIoaiwOx35uhxDjk6rF6EK+DvX3m7M7Y4OaVAKEbUrhC0gYmLj4pWJSckpqWkqTXpmVrY2N89QWFRsNJWay6tqLHX1DbbGJkdLa1tHV3dPb1//wODQ8IhrdGx8YtI9NT3jmZ2bX1hcWl5ZXd/Y3Nre2ds/8B2fnJ6dX1xeXd/47+4fHoPzSmtrltamKwhbmNAoPC8XtoD90HUb/kpatcorDYqy525jpUkvsbTWUEV4FvCrvRmvPdYIFek7wYmqP2h6r8f5xYmCPe4v96i9XjkgnwyQTwbIJwN0BAgQIECAAP130Pf9hD8H4pgCAgQIECBAgMh/5D+OKSBAgAABAgSIuET+45gCAgQIECBAgMh/5D+OKSBAgAABAgSI/Ef+AwQIECBAgAABIv+R/wABAgQIECBAgMh/7CogQIAAAQIECBD5j10FBAgQIECAAAEi/7GrgAD9IlCEktfzCej7JvqZnidGlHmZK18AAA==' | base64 -d | gzip -d > "$TEST_ROOT/musics/test/Example - Test track.mp3"
           (cd "$TEST_ROOT" && python3 build.py)
-          npm install --no-save playwright
+          npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
           ln -s "$TEST_ROOT/dist" "$TEST_ROOT/web/MyMusicPlayer"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$TEST_ROOT/web" &
@@ -65,6 +63,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
