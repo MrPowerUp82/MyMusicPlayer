@@ -1,0 +1,52 @@
+name: Deploy Orbita PWA to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Build music catalog and offline assets
+        run: python3 build.py
+      - name: Check application scripts
+        run: |
+          node --check dist/ui.js
+          node --check dist/sw.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, json
+          html = Path('dist/index.html').read_text()
+          script = re.search(r'<script>(.*?)</script>', html, re.S).group(1)
+          Path('/tmp/orbita-engine.js').write_text(script)
+          subprocess.run(['node','--check','/tmp/orbita-engine.js'],check=True)
+          json.loads(Path('dist/manifest.webmanifest').read_text())
+          for track in json.loads(Path('dist/tracks.json').read_text()):
+              from urllib.parse import unquote
+              assert (Path('dist')/unquote(track['url'])).is_file()
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
