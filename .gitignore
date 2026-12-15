@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+musics/*
+!musics/.gitkeep
