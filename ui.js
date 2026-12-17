@@ -17,7 +17,31 @@ manage.addEventListener('keydown',e=>{
   }
 });
 let saved=[],favorites=new Set(),onlyFavorites=false,shuffle=false,repeat=false,history=[],installPrompt=null,busy=false,dbPromise,transient=[];
-try{favorites=new Set(JSON.parse(localStorage.getItem('orbita.favorites')||'[]'));}catch{}
+const SETTINGS_KEY='orbita.settings';
+function readPreference(key,fallback){
+  try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}
+}
+let preferenceWarning=false;
+function writePreference(key,value){
+  try{localStorage.setItem(key,JSON.stringify(value));}catch{
+    if(!preferenceWarning){preferenceWarning=true;notify('Não foi possível salvar suas preferências neste navegador.');}
+  }
+}
+const storedFavorites=readPreference('orbita.favorites',[]);
+if(Array.isArray(storedFavorites))favorites=new Set(storedFavorites.filter(k=>typeof k==='string'));
+const preferences=readPreference(SETTINGS_KEY,{});
+function numericPreference(value,min,max,fallback){
+  return typeof value==='number'&&Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
+}
+shuffle=preferences.shuffle===true;
+repeat=preferences.repeat===true;
+onlyFavorites=preferences.onlyFavorites===true;
+function savePreferences(){
+  writePreference(SETTINGS_KEY,{
+    volume:+$('volume').value,shuffle,repeat,onlyFavorites,
+    strength:+$('strength').value,quality:+$('quality').value
+  });
+}
 function db(){if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('orbita-music',1);r.onupgradeneeded=()=>r.result.createObjectStore('tracks',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return dbPromise;}
 async function store(method,value){const conn=await db();return new Promise((resolve,reject)=>{const tx=conn.transaction('tracks',method==='getAll'?'readonly':'readwrite'),r=tx.objectStore('tracks')[method](...(value===undefined?[]:[value]));tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error||r.error);});}
 const keyFor=t=>t.id||('remote:'+t.url);
@@ -25,7 +49,7 @@ function infoFor(t){const raw=t.name.replace(/\.[^.]+$/,'');const i=raw.indexOf(
 const active=()=>mode==='file'?tracks[index]:null;
 function catalog(){const merged=new Map(libraryTracks.map(t=>[keyFor(t),t]));for(const t of [...saved,...transient])merged.set(keyFor(t),t);return [...merged.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));}
 function visible(){const q=$('search').value.trim().toLocaleLowerCase('pt-BR');return catalog().filter(t=>(!onlyFavorites||favorites.has(keyFor(t)))&&(!q||(t.name+' '+(t.path||'')).toLocaleLowerCase('pt-BR').includes(q)));}
-function like(t){if(!t)return;const k=keyFor(t);favorites.has(k)?favorites.delete(k):favorites.add(k);try{localStorage.setItem('orbita.favorites',JSON.stringify([...favorites]));}catch{}render();sync();}
+function like(t){if(!t)return;const k=keyFor(t);favorites.has(k)?favorites.delete(k):favorites.add(k);writePreference('orbita.favorites',[...favorites]);render();sync();}
 function btn(k,label,action){const b=document.createElement('button');b.className='icon-btn';b.innerHTML=icon(k);b.title=label;b.setAttribute('aria-label',label);b.onclick=action;return b;}
 function render(){const data=visible(),list=$('trackList');list.replaceChildren();$('listTitle').textContent=onlyFavorites?'Favoritas':'Sua biblioteca';$('listCount').textContent=data.length+' faixas';const selected=active();if(!data.length){const e=document.createElement('div');e.className='empty';const h=document.createElement('strong');h.textContent=onlyFavorites?'Nenhuma favorita encontrada':$('search').value?'Nenhuma faixa encontrada':'Sua biblioteca está vazia';const p=document.createElement('p');p.textContent=onlyFavorites?'Use o coração de uma faixa para salvá-la.':$('search').value?'Experimente outro termo.':'Importe arquivos MP3, Opus ou uma pasta inteira. As músicas ficam neste dispositivo.';e.append(h,p);list.append(e);}
 data.forEach((t,i)=>{const el=document.createElement('div');el.className='track-row'+(selected&&keyFor(selected)===keyFor(t)?' current':'');el.setAttribute('role','listitem');const info=infoFor(t),n=document.createElement('span');n.className='row-num';n.textContent=i+1;n.setAttribute('aria-hidden','true');const b=document.createElement('button');b.className='row-main';b.onclick=()=>playFrom(data,i);b.setAttribute('aria-label','Reproduzir '+info.title);const c=document.createElement('span');c.className='cover';c.innerHTML=icon('music');const text=document.createElement('span');text.className='row-text';const title=document.createElement('span');title.className='track-title';title.textContent=info.title;const artist=document.createElement('small');artist.textContent=info.artist+(t.blob?' · Offline':' · Online');text.append(title,artist);b.append(c,text);const folder=document.createElement('span');folder.className='folder';folder.textContent=t.path?.includes('/')?t.path.split('/').slice(0,-1).join('/'):(t.url?'musics':'Dispositivo');const actions=document.createElement('div');actions.className='row-actions';const heart=btn('heart','Favoritar '+info.title,()=>like(t));heart.setAttribute('aria-pressed',String(favorites.has(keyFor(t))));actions.append(heart);if(t.blob)actions.append(btn('trash','Remover cópia local de '+info.title,()=>removeLocal(t)));else if(t.url)actions.append(btn('download','Salvar offline: '+info.title,()=>downloadOne(t)));el.append(n,b,folder,actions);list.append(el);});
@@ -43,12 +67,18 @@ const oldLoad=loadTrack;loadTrack=async function(i){await oldLoad(i);if(active()
 function playFrom(data,i){history=[];setTracks(data);return loadTrack(i);}
 function advance(manual=false){if(mode!=='file'||!tracks.length)return;if(shuffle&&tracks.length>1){history.push(index);let n=Math.floor(Math.random()*(tracks.length-1));if(n>=index)n++;return loadTrack(n);}if(index+1<tracks.length){history.push(index);return loadTrack(index+1);}if(repeat)return loadTrack(0);if(!manual)updateControls();}
 $('next').onclick=()=>advance(true);$('prev').onclick=()=>{if(mode!=='file')return;if(position()>3){audio.currentTime=0;updateControls();return;}if(history.length)return loadTrack(history.pop());if(index>0)return loadTrack(index-1);if(repeat)return loadTrack(tracks.length-1);};audio.onended=()=>advance();
-$('shuffle').onclick=()=>{shuffle=!shuffle;history=[];sync();};$('repeat').onclick=()=>{repeat=!repeat;sync();};$('like').onclick=()=>like(active());$('all').onclick=()=>openCollection(false);$('favorites').onclick=()=>openCollection(true);
-function setView(f){onlyFavorites=f;for(const [id,state] of [['all',!f],['favorites',f]]){$(id).classList.toggle('active',state);$(id).setAttribute('aria-pressed',String(state));}render();}
+$('shuffle').onclick=()=>{shuffle=!shuffle;history=[];savePreferences();sync();};$('repeat').onclick=()=>{repeat=!repeat;savePreferences();sync();};$('like').onclick=()=>like(active());$('all').onclick=()=>openCollection(false);$('favorites').onclick=()=>openCollection(true);
+function setView(f){const changed=onlyFavorites!==f;onlyFavorites=f;if(changed)savePreferences();for(const [id,state] of [['all',!f],['favorites',f]]){$(id).classList.toggle('active',state);$(id).setAttribute('aria-pressed',String(state));}render();}
 function openCollection(f){setView(f);$('listTitle').scrollIntoView({block:'start'});}
 $('search').oninput=()=>{render();$('listTitle').scrollIntoView({block:'start'});};$('library').onclick=()=>{const data=visible().length?visible():catalog();if(data.length)playFrom(data,0);else $('files').click();};$('play').onclick=()=>mode?toggle():$('library').click();$('refresh').onclick=refresh;
 const volume=$('volume'),mobileVolume=$('mobileVolume');
-volume.addEventListener('input',()=>{mobileVolume.value=volume.value;});
+volume.value=String(numericPreference(preferences.volume,0,1,1));
+mobileVolume.value=volume.value;
+$('strength').value=String(numericPreference(preferences.strength,0,1.8,1));
+$('quality').value=String([100000,250000,500000].includes(preferences.quality)?preferences.quality:500000);
+volume.addEventListener('input',()=>{mobileVolume.value=volume.value;savePreferences();});
+$('strength').addEventListener('input',savePreferences);
+$('quality').addEventListener('change',savePreferences);
 mobileVolume.addEventListener('input',()=>{
   volume.value=mobileVolume.value;
   volume.dispatchEvent(new Event('input'));
@@ -60,4 +90,4 @@ function connection(){const el=$('connection');el.textContent=navigator.onLine?'
 window.addEventListener('online',()=>{connection();refresh();});window.addEventListener('offline',connection);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});$('install').onclick=async()=>{if(!installPrompt)return;await installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('install').hidden=true;};window.addEventListener('appinstalled',()=>{$('install').hidden=true;});
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>notify('Não foi possível preparar o aplicativo offline.'));
-connection();refresh();updateControls();
+setView(onlyFavorites);connection();refresh();updateControls();draw();

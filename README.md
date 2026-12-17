@@ -16,7 +16,10 @@ Em Settings → Pages, escolha **GitHub Actions** como Source se ainda não esti
 
 O visualizador usa Web Audio e WebGL 2. Se a GPU não for compatível, a reprodução continua disponível. Espaço: tocar/pausar; F: tela cheia; H: modo imersivo.
 
+## Preferências
+
+Volume (desktop e celular), modo aleatório, repetição, coleção selecionada, favoritas, intensidade e quantidade de partículas são salvos automaticamente no navegador e restaurados ao reabrir o player, inclusive offline. Não é necessário criar conta ou clicar em Salvar. As preferências são locais ao dispositivo, perfil e endereço do site; limpar os dados do site pode apagá-las.
+
 ## Desenvolvimento
 
 `python build.py` apenas para gerar a pasta `dist/` em desenvolvimento/CI. A hospedagem é estática. Para testar localmente, sirva `dist/` em localhost ou HTTPS.
-

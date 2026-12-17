@@ -8,7 +8,31 @@ const assert=require('node:assert/strict');
     const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR:',e.message);});
     page.setDefaultTimeout(45000);
     await page.goto('http://127.0.0.1:8765/MyMusicPlayer/');
+    // A favorite from an older version must still be recognized after upgrading.
+    await page.waitForFunction(()=>document.getElementById('listCount').textContent==='1 faixas');
+    await page.evaluate(()=>localStorage.setItem('orbita.favorites',JSON.stringify(['remote:'+libraryTracks[0].url])));
+    await page.reload();
+    await page.waitForFunction(()=>document.querySelector('#trackList [aria-pressed="true"]'));
     await page.locator('#quality').evaluate(e=>{e.value='100000';e.dispatchEvent(new Event('change'));});
+    await page.locator('#strength').evaluate(e=>{e.value='0.65';e.dispatchEvent(new Event('input'));});
+    await page.locator('#volume').evaluate(e=>{e.value='0.37';e.dispatchEvent(new Event('input'));});
+    await page.locator('#shuffle').click();
+    await page.locator('#repeat').click();
+    await page.locator('#favorites').click();
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('listCount').textContent==='1 faixas');
+    async function assertPreferences(volume,active,quality,strength){
+      assert.equal(await page.locator('#volume').inputValue(),volume);
+      assert.equal(await page.locator('#mobileVolume').inputValue(),volume);
+      assert.equal(await page.locator('#shuffle').getAttribute('aria-pressed'),String(active));
+      assert.equal(await page.locator('#repeat').getAttribute('aria-pressed'),String(active));
+      assert.equal(await page.locator('#quality').inputValue(),quality);
+      assert.equal(await page.locator('#strength').inputValue(),strength);
+    }
+    await assertPreferences('0.37',true,'100000','0.65');
+    assert.equal(await page.locator('#favorites').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#trackList [aria-pressed="true"]').count(),1);
+    await page.locator('#all').click();
     await page.waitForFunction(()=>document.getElementById('listCount').textContent==='1 faixas');
     await page.evaluate(()=>navigator.serviceWorker.ready);
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
@@ -16,12 +40,13 @@ const assert=require('node:assert/strict');
     await page.waitForFunction(()=>document.getElementById('libraryStatus').textContent.includes('1 disponíveis offline'));
     await page.locator('#trackList .row-main').first().click();
     await page.waitForFunction(()=>document.getElementById('play').dataset.state==='true');
+    assert.ok(Math.abs(await page.evaluate(()=>master.gain.value)-0.37)<0.001);
     await page.waitForFunction(()=>document.getElementById('elapsed').textContent!=='0:00');
     await page.locator('#play').click();
     await page.waitForFunction(()=>document.getElementById('play').dataset.state==='false');
     await context.setOffline(true);
     await page.reload();
-    await page.locator('#quality').evaluate(e=>{e.value='100000';e.dispatchEvent(new Event('change'));});
+    await assertPreferences('0.37',true,'100000','0.65');
     await page.waitForFunction(()=>document.getElementById('libraryStatus').textContent.includes('1 disponíveis offline'));
     await page.locator('#trackList .row-main').first().click();
     await page.waitForFunction(()=>document.getElementById('play').dataset.state==='true');
@@ -36,7 +61,26 @@ const assert=require('node:assert/strict');
     await page.locator('#search').fill('');
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    // The mobile slider must update the same volume, including mute.
+    await page.locator('#mobileVolume').evaluate(e=>{e.value='0';e.dispatchEvent(new Event('input'));});
+    await page.locator('#shuffle').click();
+    await page.locator('#repeat').click();
+    await page.locator('#trackList [aria-pressed="true"]').first().click();
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('listCount').textContent==='2 faixas');
+    await assertPreferences('0',false,'100000','0.65');
+    assert.equal(await page.locator('#trackList [aria-pressed="true"]').count(),0);
+    // Broken or invalid data must not prevent opening the player.
+    await page.evaluate(()=>{
+      localStorage.setItem('orbita.settings','{broken');
+      localStorage.setItem('orbita.favorites',JSON.stringify({invalid:true}));
+    });
+    await page.reload();
+    await assertPreferences('1',false,'500000','1');
+    await page.evaluate(()=>localStorage.setItem('orbita.settings',JSON.stringify({volume:12,shuffle:'false',repeat:1,strength:-4,quality:123})));
+    await page.reload();
+    await assertPreferences('1',false,'500000','0');
     assert.deepEqual(errors,[]);
-    console.log('PASS: catalog, storage, audio, offline reload, import persistence, search and responsive bounds.');
+    console.log('PASS: catalog, storage, audio, offline reload, import persistence, search, responsive bounds and persistent preferences (including offline reload, legacy favorites and invalid settings).');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
