@@ -148,6 +148,53 @@ const assert=require('node:assert/strict');
     await page.evaluate(()=>localStorage.setItem('orbita.settings',JSON.stringify({volume:12,shuffle:'false',repeat:1,strength:-4,quality:123})));
     await page.reload();
     await assertPreferences('1',false,'500000','0');
+    // Folder navigation works with downloaded tracks, local imports and subfolders.
+    await page.waitForFunction(()=>saved.length===2);
+    await page.evaluate(async()=>{
+      const blob=saved.find(t=>t.blob).blob;
+      const files=['Rock/A.mp3','Rock/B.mp3','Rock/Classic/C.mp3'].map((path,i)=>{
+        const file=new File([blob],path.split('/').pop(),{type:'audio/mpeg',lastModified:i+1});
+        Object.defineProperty(file,'webkitRelativePath',{value:path});
+        return file;
+      });
+      await importFiles(files);
+    });
+    await page.locator('#folders').click();
+    await page.waitForFunction(()=>document.getElementById('listCount').textContent==='4 pastas');
+    assert.equal(await page.locator('#folders').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#trackList').isVisible(),false);
+    assert.equal(await page.locator('#folderList [data-folder="musics"]').count(),1);
+    assert.equal(await page.locator('#folderList [data-folder="Dispositivo"]').count(),1);
+    const rock=page.locator('#folderList [data-folder="Dispositivo/Rock"]');
+    assert.equal(await rock.locator('small').textContent(),'2 faixas');
+    await page.locator('#search').fill('Classic');
+    assert.equal(await page.locator('.folder-card').count(),1);
+    await page.locator('.folder-card').click();
+    assert.equal(await page.locator('#listTitle').textContent(),'Dispositivo/Rock/Classic');
+    assert.equal(await page.locator('#trackList .row-main').count(),1);
+    await page.locator('#folderBack').click();
+    await rock.click();
+    assert.equal(await page.locator('#trackList .row-main').count(),2);
+    await page.locator('#search').fill('A.mp3');
+    assert.equal(await page.locator('#trackList .row-main').count(),1);
+    await page.locator('#search').fill('not found');
+    assert.equal(await page.locator('#library').isDisabled(),true);
+    await page.locator('#search').fill('');
+    assert.equal(await page.locator('#library').textContent(),'Reproduzir pasta');
+    await page.locator('#library').click();
+    await waitPlaying(true);
+    assert.deepEqual(await page.evaluate(()=>tracks.map(t=>folderFor(t))),['Dispositivo/Rock','Dispositivo/Rock']);
+    const folderFirst=await page.evaluate(()=>keyFor(active()));
+    await mediaAction('nexttrack');
+    await page.waitForFunction(k=>active()&&keyFor(active())!==k&&isPlaying(),folderFirst);
+    await mediaAction('pause');
+    await waitPlaying(false);
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('listTitle').textContent==='Dispositivo/Rock'&&document.querySelectorAll('#trackList .row-main').length===2);
+    assert.equal(await page.locator('#folders').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#folderBack').isVisible(),true);
+    await page.locator('#all').click();
+    assert.equal(await page.locator('#trackList .row-main').count(),5);
     // Frosted overlays must not blur the live visualizer or the entire track list.
     const glass=await page.evaluate(()=>{
       const filter=id=>getComputedStyle(document.querySelector(id)).backdropFilter;
@@ -169,7 +216,7 @@ const assert=require('node:assert/strict');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       const topbar=await page.locator('.topbar').boundingBox(),full=await page.locator('#full').boundingBox();
       assert.ok(topbar&&full&&full.x>=topbar.x+6&&full.x+full.width<=topbar.x+topbar.width-6,'fullscreen button clipped at '+viewport.width);
-      for(const id of ['play','shuffle','repeat','prev','next','like','settings']){
+      for(const id of ['folders','play','shuffle','repeat','prev','next','like','settings']){
         const r=await page.locator('#'+id).boundingBox();
         assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=viewport.width+1&&r.y+r.height<=viewport.height+1,id+' clipped at '+viewport.width);
       }
@@ -202,6 +249,7 @@ const assert=require('node:assert/strict');
     console.log('PASS: catalog, storage, audio, offline reload, import persistence, search, responsive bounds and persistent preferences (including offline reload, legacy favorites and invalid settings), media session, multimedia key handlers and responsive futuristic shell.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
 
 
 

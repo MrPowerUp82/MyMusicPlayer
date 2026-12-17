@@ -16,6 +16,10 @@ Em Settings → Pages, escolha **GitHub Actions** como Source se ainda não esti
 
 O visualizador usa Web Audio e WebGL 2. Se a GPU não for compatível, a reprodução continua disponível. Espaço: tocar/pausar; F: tela cheia; H: modo imersivo.
 
+## Navegação por pastas
+
+Abra **Pastas** no menu para ver as pastas e subpastas que contêm músicas, com suas quantidades de faixas. Selecione uma pasta para buscar ou reproduzir apenas as músicas dela (incluindo aleatório e repetição da fila). O catálogo público aparece em `musics/` e as importações locais em **Dispositivo**. A pasta selecionada é lembrada ao reabrir o player.
+
 ## Controles multimídia
 
 As teclas multimídia do teclado e os controles do sistema (inclusive com o player em segundo plano, quando o navegador suporta Media Session) permitem reproduzir/pausar, parar, avançar e voltar faixas. O painel de mídia também mostra o título e artista e pode oferecer controle de posição. As teclas de volume do sistema continuam sob controle do sistema operacional. Se houver outros aplicativos reproduzindo áudio, o sistema escolhe qual sessão recebe as teclas.
@@ -27,4 +31,5 @@ Volume (desktop e celular), modo aleatório, repetição, coleção selecionada,
 ## Desenvolvimento
 
 `python build.py` apenas para gerar a pasta `dist/` em desenvolvimento/CI. A hospedagem é estática. Para testar localmente, sirva `dist/` em localhost ou HTTPS.
+
 
