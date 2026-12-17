@@ -78,6 +78,8 @@ const assert=require('node:assert/strict');
     },{key,repeat});
     await page.locator('#trackList .row-main').first().click();
     await waitPlaying(true);
+    assert.equal(await page.locator('#stageTitle').textContent(),await page.evaluate(()=>infoFor(active()).title));
+    assert.equal(await page.locator('#visualStatus').textContent(),'Em reprodução');
     assert.equal(await page.evaluate(()=>navigator.mediaSession.playbackState),'playing');
     assert.ok(await page.evaluate(()=>navigator.mediaSession.metadata.title));
     const first=await page.evaluate(()=>keyFor(active()));
@@ -123,8 +125,25 @@ const assert=require('node:assert/strict');
     await page.evaluate(()=>localStorage.setItem('orbita.settings',JSON.stringify({volume:12,shuffle:'false',repeat:1,strength:-4,quality:123})));
     await page.reload();
     await assertPreferences('1',false,'500000','0');
+    // Futuristic shell: test the dock and settings across small phones, tablets,
+    // desktops and landscape without clipping or horizontal overflow.
+    for(const viewport of [{width:320,height:740},{width:375,height:812},{width:768,height:1024},{width:1024,height:768},{width:1440,height:900},{width:667,height:375}]){
+      await page.setViewportSize(viewport);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      for(const id of ['play','shuffle','repeat','prev','next','like','settings']){
+        const r=await page.locator('#'+id).boundingBox();
+        assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=viewport.width+1&&r.y+r.height<=viewport.height+1,id+' clipped at '+viewport.width);
+      }
+      await page.locator('#settings summary').click();
+      const panel=await page.locator('.settings-panel').boundingBox();
+      assert.ok(panel&&panel.x>=-1&&panel.y>=-1&&panel.x+panel.width<=viewport.width+1&&panel.y+panel.height<=viewport.height+1,'settings clipped at '+viewport.width);
+      await page.locator('#settings summary').click();
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await page.locator('#play').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
     assert.deepEqual(errors,[]);
-    console.log('PASS: catalog, storage, audio, offline reload, import persistence, search, responsive bounds and persistent preferences (including offline reload, legacy favorites and invalid settings), media session and multimedia key handlers.');
+    console.log('PASS: catalog, storage, audio, offline reload, import persistence, search, responsive bounds and persistent preferences (including offline reload, legacy favorites and invalid settings), media session, multimedia key handlers and responsive futuristic shell.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
 
