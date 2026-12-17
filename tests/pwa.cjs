@@ -142,6 +142,24 @@ const assert=require('node:assert/strict');
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await page.locator('#play').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
     assert.deepEqual(errors,[]);
+    const lite=await browser.newContext({viewport:{width:1280,height:800}});
+    await lite.addInitScript(()=>{
+      const original=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        return type==='webgl2'?null:original.call(this,type,...args);
+      };
+    });
+    const litePage=await lite.newPage(),liteErrors=[];
+    litePage.on('pageerror',e=>liteErrors.push(e.message));
+    await litePage.goto('http://127.0.0.1:8765/MyMusicPlayer/');
+    await litePage.locator('#fallbackVisual').waitFor({state:'visible'});
+    assert.equal(await litePage.locator('#canvas').isVisible(),false);
+    assert.equal(await litePage.locator('#notice').textContent(),'');
+    await litePage.locator('#demo').click();
+    await litePage.waitForFunction(()=>document.getElementById('visualStatus').textContent==='Em reprodução');
+    assert.equal(await litePage.locator('#stageTitle').textContent(),'Órbita — Demo');
+    assert.deepEqual(liteErrors,[]);
+    await lite.close();
     console.log('PASS: catalog, storage, audio, offline reload, import persistence, search, responsive bounds and persistent preferences (including offline reload, legacy favorites and invalid settings), media session, multimedia key handlers and responsive futuristic shell.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

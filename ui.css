@@ -99,6 +99,14 @@ svg.icon { width: 20px; height: 20px; flex: none; vertical-align: middle; fill: 
   background: radial-gradient(ellipse at 70% 40%, #283e68, #0a1020 66%);
   box-shadow: 0 14px 45px #0005;
 }
+/* CSS visualizer for devices without WebGL, with the existing audio analysis. */
+.fallback-visual { --reactive-scale: 1; position: absolute; top: 50%; left: 70%; width: min(42%, 380px); aspect-ratio: 1; transform: translate(-50%, -50%) scale(var(--reactive-scale)); pointer-events: none; }
+.fallback-visual::before { content: ""; position: absolute; inset: 17%; border-radius: 50%; background: radial-gradient(circle at 32% 27%, #b5f7ff 0, #3bbdd3 12%, #194b79 35%, #101b3f 63%, #070d1b 76%); box-shadow: 0 0 35px #3bbdd340, inset 0 0 30px #88e7ff4d; }
+.fallback-visual i { position: absolute; inset: 10% 0; border: 1px solid #68e8ff9c; border-radius: 50%; transform: rotate(-32deg) scaleY(.44); box-shadow: 0 0 13px #68e8ff28; }
+.fallback-visual i:nth-child(2) { transform: rotate(34deg) scaleY(.44); border-color: #a9a6ffb0; }
+.fallback-visual i:nth-child(3) { inset: 2% 7%; transform: rotate(90deg) scaleY(.55); border-color: #68e8ff55; }
+.fallback-visual b { position: absolute; top: 18%; right: 18%; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+#graphicsMode { border-left: 1px solid var(--line-bright); padding-left: 8px; color: var(--violet); }
 .stage canvas, .stage-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stage canvas { display: block; }
 .stage-shade { background: linear-gradient(90deg, #060c19f5, #060c19b0 27%, #060c1930 54%, transparent 75%), linear-gradient(0deg, #070b15a8, transparent 38%); pointer-events: none; }
@@ -174,6 +182,7 @@ summary::-webkit-details-marker { display: none; }
 .immersive .sidebar, .immersive .topbar, .immersive .collection, .immersive .stage-copy, .immersive .stage-shade, .immersive .stage-status { display: none; }
 .immersive .app { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
 .immersive .workspace { padding: 0; overflow: hidden; }
+.immersive .fallback-visual { left: 50%; top: 50%; width: min(75vw, 70vh); }
 .immersive .stage { height: 100%; max-width: none; border: 0; border-radius: 0; box-shadow: none; }
 .immersive #controls { margin-top: 8px; }
 @media (max-width: 1060px) {
@@ -201,7 +210,8 @@ summary::-webkit-details-marker { display: none; }
   .search input { font-size: 16px; }
   .stage { height: clamp(250px, 39dvh, 390px); }
   .stage-shade, .stage.portrait .stage-shade { background: linear-gradient(0deg, #060c19f7, #060c1975 40%, transparent 74%); }
-  .stage-status { top: 12px; left: 12px; }
+  .stage-status { top: 12px; left: 12px; max-width: calc(100% - 70px); }
+  .fallback-visual { left: 50%; top: 41%; width: min(56%, 240px); }
   .expand { top: 10px; right: 10px; }
   .stage-copy { left: 18px; bottom: 18px; max-width: calc(100% - 44px); }
   .stage-copy h1 { font-size: clamp(31px, 7vw, 48px); }
@@ -233,6 +243,7 @@ summary::-webkit-details-marker { display: none; }
 }
 @media (max-width: 375px) {
   .sidebar { gap: 5px; padding-inline: 9px; }
+  #graphicsMode { display: none; }
   .workspace { padding-inline: 9px; }
   .nav { gap: 4px; }
   .collection { padding-inline: 8px; }

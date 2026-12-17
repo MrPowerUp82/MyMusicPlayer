@@ -9,13 +9,13 @@
 </aside>
 <main class="workspace" id="menu" tabindex="-1">
  <header class="topbar"><label class="search" data-icon="search"><input id="search" type="search" placeholder="Buscar na biblioteca" aria-label="Buscar na biblioteca"></label><button id="full" class="secondary" data-icon="expand" title="Tela cheia" aria-label="Tela cheia"><span>Tela cheia</span></button></header>
- <section class="stage" id="stage" aria-label="Visualizador Órbita"><canvas id="canvas" aria-label="Visualização musical de partículas"></canvas><div class="stage-shade"></div><div class="stage-status"><span class="dot" aria-hidden="true"></span><span id="visualStatus">Aguardando música</span></div><div class="stage-copy"><h1 id="stageTitle">Visualizador</h1><p id="stageArtist" hidden></p><button id="library" class="primary" disabled data-icon="play">Procurando músicas…</button></div><button id="immersive" class="icon-btn expand" data-icon="expand" aria-label="Modo imersivo" title="Modo imersivo"></button><div class="meters" aria-hidden="true"><span id="bassBar"></span><span id="midBar"></span><span id="highBar"></span><span id="beatBar"></span></div></section>
+ <section class="stage" id="stage" aria-label="Visualizador Órbita"><canvas id="canvas" aria-label="Visualização musical de partículas"></canvas><div class="fallback-visual" id="fallbackVisual" hidden aria-hidden="true"><i></i><i></i><i></i><b></b></div><div class="stage-shade"></div><div class="stage-status"><span class="dot" aria-hidden="true"></span><span id="visualStatus">Aguardando música</span><span id="graphicsMode" hidden title="WebGL 2 indisponível. A visualização simplificada continua funcionando.">Modo leve</span></div><div class="stage-copy"><h1 id="stageTitle">Visualizador</h1><p id="stageArtist" hidden></p><button id="library" class="primary" disabled data-icon="play">Procurando músicas…</button></div><button id="immersive" class="icon-btn expand" data-icon="expand" aria-label="Modo imersivo" title="Modo imersivo"></button><div class="meters" aria-hidden="true"><span id="bassBar"></span><span id="midBar"></span><span id="highBar"></span><span id="beatBar"></span></div></section>
  <section class="collection" aria-labelledby="listTitle"><div class="list-heading"><div><h2 id="listTitle">Sua biblioteca</h2><p id="listCount">Carregando…</p></div><button id="refresh" class="secondary" data-icon="refresh">Atualizar</button></div><div class="list-columns"><span>#</span><span>Título / Artista</span><span>Pasta</span><span></span></div><div id="trackList" role="list" aria-label="Faixas"></div></section>
 </main>
 <footer id="controls" aria-label="Controles da música">
  <div class="now"><div class="cover" data-icon="music" aria-hidden="true"></div><div class="track"><strong id="name">Nenhuma faixa</strong><span id="count">Escolha uma música</span></div><button id="like" class="icon-btn" data-icon="heart" aria-label="Favoritar faixa" aria-pressed="false" disabled></button></div>
  <div class="transport"><div class="transport-buttons"><button id="shuffle" class="icon-btn" data-icon="shuffle" aria-label="Modo aleatório" aria-pressed="false" title="Modo aleatório"></button><button id="prev" class="icon-btn" data-icon="prev" aria-label="Faixa anterior" title="Faixa anterior"></button><button id="play" class="play-btn" data-icon="play" aria-label="Reproduzir" title="Reproduzir ou pausar"></button><button id="next" class="icon-btn" data-icon="next" aria-label="Próxima faixa" title="Próxima faixa"></button><button id="repeat" class="icon-btn" data-icon="repeat" aria-label="Repetição" aria-pressed="false" title="Repetir biblioteca"></button></div><div class="progress"><span id="elapsed" class="time">0:00</span><input type="range" id="seek" aria-label="Posição da música" min="0" max="1000" value="0"><span id="total" class="time">0:00</span></div></div>
- <div class="extras"><label class="volume" data-icon="volume"><input type="range" id="volume" aria-label="Volume" min="0" max="1" step="0.01" value="1"></label><details id="settings"><summary class="icon-btn" data-icon="settings" aria-label="Configurações visuais" title="Configurações visuais"></summary><div class="settings-panel"><h2>Configurações</h2><label class="settings-volume">Volume <input type="range" id="mobileVolume" aria-label="Volume" min="0" max="1" step="0.01" value="1"></label><label>Intensidade <input type="range" id="strength" min="0" max="1.8" step="0.05" value="1"></label><label>Partículas <select id="quality"><option value="500000" selected>500 mil</option><option value="250000">250 mil</option><option value="100000">100 mil</option></select></label><p>Espaço: tocar/pausar · F: tela cheia · H: modo imersivo</p></div></details></div>
+ <div class="extras"><label class="volume" data-icon="volume"><input type="range" id="volume" aria-label="Volume" min="0" max="1" step="0.01" value="1"></label><details id="settings"><summary class="icon-btn" data-icon="settings" aria-label="Configurações visuais" title="Configurações visuais"></summary><div class="settings-panel"><h2>Configurações</h2><label class="settings-volume">Volume <input type="range" id="mobileVolume" aria-label="Volume" min="0" max="1" step="0.01" value="1"></label><label>Intensidade <input type="range" id="strength" min="0" max="1.8" step="0.05" value="1"></label><label>Partículas <select id="quality"><option value="500000" selected>500 mil</option><option value="250000">250 mil</option><option value="100000">100 mil</option></select></label><p id="graphicsNote" hidden>WebGL 2 indisponível. O modo leve está ativo; habilite aceleração gráfica para visualizar as partículas.</p><p>Espaço: tocar/pausar · F: tela cheia · H: modo imersivo</p></div></details></div>
  <select id="playlist" hidden aria-label="Selecionar faixa"></select><button id="open" hidden>Arquivos</button>
 </footer></div><input type="file" id="files" accept=".mp3,.opus,audio/mpeg,audio/ogg,audio/opus" multiple hidden><input type="file" id="folderFiles" webkitdirectory multiple hidden><div id="notice" role="status"></div>
 <script>
@@ -26,7 +26,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const compactLayout=matchMedia('(max-width: 820px)');
 if(compactLayout.matches||reducedMotion.matches)$('quality').value='100000';
 let portraitLoc,portraitReady=false,releaseAt=13,lastPhase=0;
-let gl=null,loc,bands,motion;let graphicsError='';
+let gl=null,loc,bands,motion;
 const notify=(msg)=>{$('notice').textContent=msg;};
 function initGraphics(){
 gl=canvas.getContext('webgl2',{alpha:false,antialias:false});
@@ -161,13 +161,13 @@ portraitReady=true;
 
 gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
 }
-try{initGraphics();}catch(e){gl=null;graphicsError='WebGL 2 indisponível. O áudio funciona; ative a aceleração gráfica para ver as partículas.';notify(graphicsError);console.warn(e);}
+try{initGraphics();}catch(e){gl=null;canvas.hidden=true;$('fallbackVisual').hidden=false;$('graphicsMode').hidden=false;$('graphicsNote').hidden=false;console.warn(e);}
 let ctx,analyser,master,fft,previous,tracks=[],libraryTracks=[],libraryRequest=0,index=0,objectUrl=null,mode=null,session=0,raf=0,hideTimer=0,frameTime=0,visualTime=4,sceneTime=0;
 let bass=0,mid=0,high=0,pulse=0,peak=[.035,.025,.012],avgFlux=.012,avgLow=.01,prevLow=0,lastBeat=-1,analysisTime=0;
 let demoBuffer=null,demoSource=null,demoStart=0,demoOffset=0,demoPlaying=false,dragging=false;
 const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
 function resize(){const cw=canvas.clientWidth||1,ch=canvas.clientHeight||1,r=Math.min(devicePixelRatio||1,1800/cw,1050/ch);const w=Math.max(1,Math.round(cw*r)),h=Math.max(1,Math.round(ch*r));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
-function draw(){if(!gl)return;resize();gl.clearColor(.008,.004,.026,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform3f(loc,visualTime,canvas.height/canvas.width,canvas.height);gl.uniform4f(bands,bass,mid,high,pulse);gl.uniform2f(motion,sceneTime,+$('strength').value);
+function draw(){if(!gl){$('fallbackVisual').style.setProperty('--reactive-scale',String(1+.10*bass+.06*pulse));return;}resize();gl.clearColor(.008,.004,.026,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform3f(loc,visualTime,canvas.height/canvas.width,canvas.height);gl.uniform4f(bands,bass,mid,high,pulse);gl.uniform2f(motion,sceneTime,+$('strength').value);
 const phase=position()%60;
 if(phase<lastPhase||phase<12)releaseAt=13;
 if(phase>=12&&phase<releaseAt&&pulse>.65)releaseAt=phase;
@@ -217,7 +217,7 @@ function frame(ts){
 }
 function beginFrame(){if(!raf){frameTime=0;raf=requestAnimationFrame(frame);}}
 function reveal(){}
-function showPlayer(){controls.hidden=false;notify(graphicsError);reveal();updateControls();}
+function showPlayer(){controls.hidden=false;notify('');reveal();updateControls();}
 function stopDemo(){if(demoSource){demoSource.onended=null;try{demoSource.stop();}catch{}demoSource.disconnect();demoSource=null;}demoPlaying=false;}
 function stopAudio(){audio.pause();stopDemo();}
 function clearURL(){audio.removeAttribute('src');audio.load();if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}}
