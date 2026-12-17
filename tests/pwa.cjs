@@ -4,6 +4,16 @@ const assert=require('node:assert/strict');
   const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
   try{
     const context=await browser.newContext({viewport:{width:1360,height:900}});
+    // Observe the same callbacks that the browser invokes for hardware media keys.
+    await context.addInitScript(()=>{
+      if(!navigator.mediaSession)return;
+      window.mediaTestHandlers={};
+      const original=navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+      navigator.mediaSession.setActionHandler=(action,handler)=>{
+        original(action,handler);
+        window.mediaTestHandlers[action]=handler;
+      };
+    });
     const page=await context.newPage();
     const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR:',e.message);});
     page.setDefaultTimeout(45000);
@@ -59,6 +69,39 @@ const assert=require('node:assert/strict');
     await page.locator('#search').fill('unmatched');
     await page.waitForFunction(()=>document.getElementById('listCount').textContent==='0 faixas');
     await page.locator('#search').fill('');
+    // Exercise system actions and DOM media keys with two offline tracks.
+    await page.waitForFunction(()=>document.getElementById('listCount').textContent==='2 faixas');
+    const waitPlaying=playing=>page.waitForFunction(v=>isPlaying()===v,playing);
+    const mediaAction=(action,details={})=>page.evaluate(({action,details})=>window.mediaTestHandlers[action]({action,...details}),{action,details});
+    const mediaKey=(key,repeat=false)=>page.evaluate(({key,repeat})=>{
+      return !document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,code:key,bubbles:true,cancelable:true,repeat}));
+    },{key,repeat});
+    await page.locator('#trackList .row-main').first().click();
+    await waitPlaying(true);
+    assert.equal(await page.evaluate(()=>navigator.mediaSession.playbackState),'playing');
+    assert.ok(await page.evaluate(()=>navigator.mediaSession.metadata.title));
+    const first=await page.evaluate(()=>keyFor(active()));
+    await page.locator('#search').focus();
+    assert.equal(await mediaKey('MediaPlayPause'),true);
+    await waitPlaying(false);
+    assert.equal(await page.evaluate(()=>navigator.mediaSession.playbackState),'paused');
+    assert.equal(await mediaKey('MediaPlayPause',true),true);
+    await waitPlaying(false);
+    await mediaAction('play');
+    await waitPlaying(true);
+    await mediaAction('nexttrack');
+    await page.waitForFunction(k=>active()&&keyFor(active())!==k&&isPlaying(),first);
+    assert.equal(await mediaKey('MediaTrackPrevious'),true);
+    await page.waitForFunction(k=>active()&&keyFor(active())===k&&isPlaying(),first);
+    await mediaAction('pause');
+    await waitPlaying(false);
+    await mediaAction('seekto',{seekTime:0.5});
+    assert.ok(Math.abs(await page.evaluate(()=>position())-0.5)<0.2);
+    await mediaAction('play');
+    await waitPlaying(true);
+    assert.equal(await mediaKey('MediaStop'),true);
+    await waitPlaying(false);
+    assert.equal(await page.evaluate(()=>position()),0);
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     // The mobile slider must update the same volume, including mute.
@@ -81,6 +124,7 @@ const assert=require('node:assert/strict');
     await page.reload();
     await assertPreferences('1',false,'500000','0');
     assert.deepEqual(errors,[]);
-    console.log('PASS: catalog, storage, audio, offline reload, import persistence, search, responsive bounds and persistent preferences (including offline reload, legacy favorites and invalid settings).');
+    console.log('PASS: catalog, storage, audio, offline reload, import persistence, search, responsive bounds and persistent preferences (including offline reload, legacy favorites and invalid settings), media session and multimedia key handlers.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

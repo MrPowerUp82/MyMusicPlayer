@@ -61,7 +61,96 @@ async function removeLocal(t){if(!confirm('Remover apenas a cópia do aplicativo
 async function saveRemote(t){const r=await fetch(t.url);if(!r.ok)throw Error('download');const blob=await r.blob();if(!blob.size)throw Error('empty');await store('put',{...t,id:keyFor(t),blob});}
 async function downloadOne(t){if(busy)return;busy=true;render();try{await saveRemote(t);notify('Faixa salva offline.');}catch{notify('Falha ao salvar. Verifique a conexão e o espaço disponível.');}finally{busy=false;await refresh();}}
 $('saveOffline').onclick=async()=>{if(busy)return;busy=true;const list=catalog().filter(t=>t.url&&!t.blob);render();let n=0;for(const t of list){try{await saveRemote(t);n++;notify('Salvando offline: '+n+'/'+list.length);}catch{notify('Download interrompido. As faixas concluídas foram salvas.');break;}}busy=false;await refresh();notify(n+' de '+list.length+' faixas salvas offline.');};
-function sync(){const t=active(),playing=isPlaying(),b=$('play');if(b.dataset.state!==String(playing)){putIcon(b,playing?'pause':'play');b.dataset.state=String(playing);b.setAttribute('aria-label',playing?'Pausar':'Reproduzir');}$('like').disabled=!t;$('like').setAttribute('aria-pressed',String(!!t&&favorites.has(keyFor(t))));$('visualStatus').textContent=playing?'Em reprodução':'Visualizador musical';$('shuffle').setAttribute('aria-pressed',String(shuffle));$('repeat').setAttribute('aria-pressed',String(repeat));$('prev').disabled=mode!=='file'||(!history.length&&index===0&&!repeat);$('next').disabled=mode!=='file'||(!repeat&&!shuffle&&index>=tracks.length-1)||tracks.length<2&&!repeat;}
+function sync(){const t=active(),playing=isPlaying(),b=$('play');if(b.dataset.state!==String(playing)){putIcon(b,playing?'pause':'play');b.dataset.state=String(playing);b.setAttribute('aria-label',playing?'Pausar':'Reproduzir');}$('like').disabled=!t;$('like').setAttribute('aria-pressed',String(!!t&&favorites.has(keyFor(t))));$('visualStatus').textContent=playing?'Em reprodução':'Visualizador musical';$('shuffle').setAttribute('aria-pressed',String(shuffle));$('repeat').setAttribute('aria-pressed',String(repeat));$('prev').disabled=mode!=='file'||(!history.length&&index===0&&!repeat&&position()<=3);$('next').disabled=mode!=='file'||(!repeat&&!shuffle&&index>=tracks.length-1)||tracks.length<2&&!repeat;syncMediaSession();}
+// System media controls (keyboard, headset and OS media panel).
+const mediaSession=navigator.mediaSession;
+let mediaTrack=null,mediaState=null,mediaDuration=0,mediaPositionUpdate=-Infinity;
+function syncMediaSession(forcePosition=false){
+  if(!mediaSession)return;
+  const t=active(),track=t?keyFor(t):mode==='demo'?'demo':null;
+  const state=mode?(isPlaying()?'playing':'paused'):'none';
+  const changed=track!==mediaTrack||state!==mediaState;
+  if(track!==mediaTrack){
+    mediaTrack=track;
+    try{
+      const info=t?infoFor(t):{title:'Órbita — composição original',artist:'Órbita'};
+      mediaSession.metadata=track&&typeof MediaMetadata!=='undefined'?new MediaMetadata({
+        ...info,album:'Órbita',
+        artwork:[192,512].map(size=>({src:new URL('icon-'+size+'.png',location.href).href,sizes:size+'x'+size,type:'image/png'}))
+      }):null;
+    }catch{}
+  }
+  if(state!==mediaState){
+    mediaState=state;
+    try{mediaSession.playbackState=state;}catch{}
+  }
+  const d=mode?duration():0,now=performance.now();
+  if(forcePosition||changed||d!==mediaDuration||now-mediaPositionUpdate>=1000){
+    mediaDuration=d;mediaPositionUpdate=now;
+    try{
+      if(Number.isFinite(d)&&d>0)mediaSession.setPositionState({duration:d,position:clamp(position(),0,d),playbackRate:mode==='file'?audio.playbackRate:1});
+      else mediaSession.setPositionState();
+    }catch{}
+  }
+}
+function mediaPlay(){
+  if(!mode){
+    const data=visible().length?visible():catalog();
+    if(data.length)return playFrom(data,0);
+  }else if(mode==='demo'&&!demoBuffer)return startDemo();
+  else if(!isPlaying())return toggle();
+}
+function mediaPause(){
+  if(!mode)return;
+  ++session;
+  if(mode==='demo'){
+    if(demoPlaying){demoOffset=position();stopDemo();}
+  }else audio.pause();
+  updateControls();
+}
+function mediaSeek(seconds){
+  if(!mode||!Number.isFinite(seconds)||!duration())return;
+  const target=clamp(seconds,0,duration());
+  if(mode==='demo'){
+    if(demoPlaying&&target<duration())playDemoAt(target);else{stopDemo();demoOffset=target;}
+  }else audio.currentTime=target;
+  resetAnalysis();updateControls();syncMediaSession(true);
+}
+function mediaStop(){
+  if(!mode)return;
+  // Cancel pending track starts as well as currently playing audio.
+  mediaPause();
+  if(mode==='demo')demoOffset=0;else audio.currentTime=0;
+  resetAnalysis();updateControls();syncMediaSession(true);
+}
+const mediaActions={
+  play:mediaPlay,pause:mediaPause,stop:mediaStop,
+  previoustrack:()=>$('prev').click(),nexttrack:()=>$('next').click(),
+  seekbackward:e=>mediaSeek(position()-(e.seekOffset??10)),
+  seekforward:e=>mediaSeek(position()+(e.seekOffset??10)),
+  seekto:e=>mediaSeek(e.seekTime)
+};
+if(mediaSession){
+  for(const [action,handler] of Object.entries(mediaActions)){
+    try{mediaSession.setActionHandler(action,handler);}catch{}
+  }
+}
+const mediaKeys={
+  MediaPlayPause:()=>isPlaying()?mediaPause():mediaPlay(),
+  MediaPlay:mediaPlay,MediaPause:mediaPause,MediaStop:mediaStop,
+  MediaTrackNext:mediaActions.nexttrack,MediaNextTrack:mediaActions.nexttrack,
+  MediaTrackPrevious:mediaActions.previoustrack,MediaPreviousTrack:mediaActions.previoustrack
+};
+// Some browsers deliver media keys as DOM events instead of MediaSession actions.
+// Do not intercept system volume keys or ordinary text-input shortcuts.
+window.addEventListener('keydown',e=>{
+  const action=Object.hasOwn(mediaKeys,e.key)?mediaKeys[e.key]:Object.hasOwn(mediaKeys,e.code)?mediaKeys[e.code]:null;
+  if(typeof action!=='function'||e.defaultPrevented)return;
+  e.preventDefault();
+  if(!e.repeat)action();
+});
+audio.addEventListener('seeked',()=>syncMediaSession(true));
+$('seek').addEventListener('change',()=>syncMediaSession(true));
 const oldUpdate=updateControls;updateControls=function(){oldUpdate();sync();};
 const oldLoad=loadTrack;loadTrack=async function(i){await oldLoad(i);if(active()){const info=infoFor(active());$('name').textContent=info.title;$('count').textContent=info.artist+' · '+(index+1)+'/'+tracks.length;}render();sync();};
 function playFrom(data,i){history=[];setTracks(data);return loadTrack(i);}
