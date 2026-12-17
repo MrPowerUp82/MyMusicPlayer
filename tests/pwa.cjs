@@ -104,6 +104,28 @@ const assert=require('node:assert/strict');
     assert.equal(await mediaKey('MediaStop'),true);
     await waitPlaying(false);
     assert.equal(await page.evaluate(()=>position()),0);
+    // Reopening offline restores the selected track, queue and exact paused position.
+    await page.locator('#trackList .row-main').nth(1).click();
+    await waitPlaying(true);
+    await mediaAction('pause');
+    await waitPlaying(false);
+    await page.waitForFunction(()=>audio.readyState>=1&&duration()>1);
+    await mediaAction('seekto',{seekTime:0.75});
+    await page.waitForFunction(()=>!audio.seeking&&Math.abs(position()-0.75)<0.1);
+    const resume=await page.evaluate(()=>({track:keyFor(active()),position:position(),queue:tracks.map(keyFor)}));
+    await page.reload();
+    await page.waitForFunction(()=>mode==='file'&&audio.readyState>=1&&!audio.seeking&&pendingResume===null);
+    await waitPlaying(false);
+    assert.equal(await page.evaluate(()=>keyFor(active())),resume.track);
+    assert.deepEqual(await page.evaluate(()=>tracks.map(keyFor)),resume.queue);
+    assert.ok(Math.abs(await page.evaluate(()=>position())-resume.position)<0.1);
+    assert.equal(await page.locator('#stageTitle').textContent(),await page.evaluate(()=>infoFor(active()).title));
+    assert.equal(await page.locator('#library').textContent(),'Continuar música');
+    await page.locator('#library').click();
+    await waitPlaying(true);
+    assert.ok(await page.evaluate(()=>position())>=resume.position-0.1);
+    await mediaAction('pause');
+    await waitPlaying(false);
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     // The mobile slider must update the same volume, including mute.
@@ -118,6 +140,7 @@ const assert=require('node:assert/strict');
     // Broken or invalid data must not prevent opening the player.
     await page.evaluate(()=>{
       localStorage.setItem('orbita.settings','{broken');
+      localStorage.setItem('orbita.playback','{broken');
       localStorage.setItem('orbita.favorites',JSON.stringify({invalid:true}));
     });
     await page.reload();
@@ -163,5 +186,6 @@ const assert=require('node:assert/strict');
     console.log('PASS: catalog, storage, audio, offline reload, import persistence, search, responsive bounds and persistent preferences (including offline reload, legacy favorites and invalid settings), media session, multimedia key handlers and responsive futuristic shell.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
 
 

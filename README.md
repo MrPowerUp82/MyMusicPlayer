@@ -22,8 +22,9 @@ As teclas multimídia do teclado e os controles do sistema (inclusive com o play
 
 ## Preferências
 
-Volume (desktop e celular), modo aleatório, repetição, coleção selecionada, favoritas, intensidade e quantidade de partículas são salvos automaticamente no navegador e restaurados ao reabrir o player, inclusive offline. Não é necessário criar conta ou clicar em Salvar. As preferências são locais ao dispositivo, perfil e endereço do site; limpar os dados do site pode apagá-las.
+Volume (desktop e celular), modo aleatório, repetição, coleção selecionada, favoritas, intensidade e quantidade de partículas são salvos automaticamente no navegador e restaurados ao reabrir o player, inclusive offline. A última música, a posição de reprodução, a fila e o histórico de faixas anteriores também são salvos. Ao reabrir o player, a faixa é carregada em pausa e pode ser retomada pelo botão «Continuar música», inclusive offline se estiver salva no dispositivo. Não é necessário criar conta ou clicar em Salvar. As preferências são locais ao dispositivo, perfil e endereço do site; limpar os dados do site pode apagá-las.
 
 ## Desenvolvimento
 
 `python build.py` apenas para gerar a pasta `dist/` em desenvolvimento/CI. A hospedagem é estática. Para testar localmente, sirva `dist/` em localhost ou HTTPS.
+
