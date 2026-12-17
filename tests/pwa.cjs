@@ -148,11 +148,27 @@ const assert=require('node:assert/strict');
     await page.evaluate(()=>localStorage.setItem('orbita.settings',JSON.stringify({volume:12,shuffle:'false',repeat:1,strength:-4,quality:123})));
     await page.reload();
     await assertPreferences('1',false,'500000','0');
+    // Frosted overlays must not blur the live visualizer or the entire track list.
+    const glass=await page.evaluate(()=>{
+      const filter=id=>getComputedStyle(document.querySelector(id)).backdropFilter;
+      return {supported:CSS.supports('backdrop-filter','blur(1px)'),
+        topbar:filter('.topbar'),dock:filter('#controls'),canvas:filter('#canvas'),list:filter('.collection'),
+        background:getComputedStyle(document.querySelector('.app')).backgroundImage};
+    });
+    assert.ok(glass.background.includes('radial-gradient'));
+    if(glass.supported){
+      assert.ok(glass.topbar.includes('blur('));
+      assert.ok(glass.dock.includes('blur('));
+      assert.equal(glass.canvas,'none');
+      assert.equal(glass.list,'none');
+    }
     // Futuristic shell: test the dock and settings across small phones, tablets,
     // desktops and landscape without clipping or horizontal overflow.
     for(const viewport of [{width:320,height:740},{width:375,height:812},{width:768,height:1024},{width:1024,height:768},{width:1440,height:900},{width:667,height:375}]){
       await page.setViewportSize(viewport);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      const topbar=await page.locator('.topbar').boundingBox(),full=await page.locator('#full').boundingBox();
+      assert.ok(topbar&&full&&full.x>=topbar.x+6&&full.x+full.width<=topbar.x+topbar.width-6,'fullscreen button clipped at '+viewport.width);
       for(const id of ['play','shuffle','repeat','prev','next','like','settings']){
         const r=await page.locator('#'+id).boundingBox();
         assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=viewport.width+1&&r.y+r.height<=viewport.height+1,id+' clipped at '+viewport.width);
