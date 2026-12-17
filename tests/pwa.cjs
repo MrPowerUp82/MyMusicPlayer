@@ -71,7 +71,7 @@ const assert=require('node:assert/strict');
     await page.locator('#search').fill('');
     // Exercise system actions and DOM media keys with two offline tracks.
     await page.waitForFunction(()=>document.getElementById('listCount').textContent==='2 faixas');
-    const waitPlaying=playing=>page.waitForFunction(v=>isPlaying()===v,playing);
+    const waitPlaying=playing=>page.waitForFunction(v=>isPlaying()===v&&document.getElementById('play').dataset.state===String(v)&&navigator.mediaSession.playbackState===(v?'playing':'paused'),playing);
     const mediaAction=(action,details={})=>page.evaluate(({action,details})=>window.mediaTestHandlers[action]({action,...details}),{action,details});
     const mediaKey=(key,repeat=false)=>page.evaluate(({key,repeat})=>{
       return !document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,code:key,bubbles:true,cancelable:true,repeat}));
