@@ -163,7 +163,7 @@ const assert=require('node:assert/strict');
     await page.waitForFunction(()=>document.getElementById('listCount').textContent==='4 pastas');
     assert.equal(await page.locator('#folders').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#trackList').isVisible(),false);
-    assert.equal(await page.locator('#folderList [data-folder="musics"]').count(),1);
+    assert.equal(await page.locator('#folderList [data-folder="musics/test"]').count(),1);
     assert.equal(await page.locator('#folderList [data-folder="Dispositivo"]').count(),1);
     const rock=page.locator('#folderList [data-folder="Dispositivo/Rock"]');
     assert.equal(await rock.locator('small').textContent(),'2 faixas');
